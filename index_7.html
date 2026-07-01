@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>archer@archer:~$</title>
+
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   Palette pulled from the two reference rices:
+   - near-black bg (Adwaita-dark / kitty terminal style)
+   - muted neofetch-green accent (Gruvbox-ish "Looking For America" rice)
+   - off-white foreground text, like JetBrainsMono Nerd Font output
+   ============================================================ */
+:root{
+  --bg:        #0d0d0d;   /* main background, almost pure black */
+  --bg-panel:  #161616;   /* slightly lighter panel background */
+  --bg-input:  #1a1a1a;   /* input fields */
+  --border:    #2e2e2e;   /* thin window borders */
+  --border-lt: #3a3a3a;   /* hover border */
+  --fg:        #d8d4c8;   /* main off-white/cream text, like htop labels */
+  --fg-dim:    #7a7a72;   /* dimmed/secondary text, comments, timestamps */
+  --accent:    #9fc66e;   /* muted neofetch green, primary accent */
+  --accent-2:  #6fae8c;   /* secondary teal-green, used sparingly */
+  --danger:    #c4675a;   /* muted red, close-dot only */
+  --warn:      #d8b15c;   /* muted yellow, minimize-dot only */
+
+  --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* ---------- Reset & base ---------- */
+*{ box-sizing:border-box; }
+html,body{
+  margin:0;
+  padding:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--mono);
+  font-size:15px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Respect users who don't want motion */
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+}
+
+a{ color:var(--accent); text-decoration:none; }
+a:hover{ text-decoration:underline; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible{
+  outline:1px dashed var(--accent);
+  outline-offset:2px;
+}
+
+/* ---------- Page shell ---------- */
+.page{
+  max-width:920px;
+  margin:0 auto;
+  padding:24px 16px 60px;
+}
+
+/* ============================================================
+   TERMINAL WINDOW COMPONENT
+   Every section is wrapped in this "window" look: thin border,
+   sharp corners, a fake title bar with traffic-light dots and
+   a path, like a tiled Hyprland terminal.
+   ============================================================ */
+.term{
+  background:var(--bg-panel);
+  border:1px solid var(--border);
+  margin-bottom:22px;
+  /* barely-rounded, not the soft SaaS radius */
+  border-radius:4px;
+  overflow:hidden;
+}
+
+.term-bar{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 12px;
+  background:#111111;
+  border-bottom:1px solid var(--border);
+}
+
+.term-dots{ display:flex; gap:7px; flex-shrink:0; }
+.dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+.dot.close{ background:var(--danger); }
+.dot.min{ background:var(--warn); }
+.dot.max{ background:var(--accent-2); }
+
+.term-title{
+  color:var(--fg-dim);
+  font-size:13px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.term-body{ padding:16px 18px; }
+
+/* ---------- Blinking cursor, reused everywhere ---------- */
+.cursor{
+  display:inline-block;
+  width:8px;
+  height:1em;
+  background:var(--accent);
+  margin-left:2px;
+  vertical-align:-2px;
+  animation:blink 1s steps(1) infinite;
+}
+@keyframes blink{ 50%{ opacity:0; } }
+
+/* ============================================================
+   HERO / TOP PROMPT
+   ============================================================ */
+.hero-prompt{
+  font-size:15px;
+  color:var(--fg-dim);
+}
+.hero-prompt .user{ color:var(--accent); }
+.hero-prompt .path{ color:var(--accent-2); }
+.hero-line{ margin-top:6px; color:var(--fg); }
+
+/* ============================================================
+   ABOUT ME / NEOFETCH SECTION
+   ============================================================ */
+.neofetch{
+  display:flex;
+  gap:28px;
+  flex-wrap:wrap;
+}
+.neofetch-art{
+  color:var(--accent);
+  white-space:pre;
+  font-size:12px;
+  line-height:1.25;
+  flex-shrink:0;
+  user-select:none;
+}
+.neofetch-info{ flex:1; min-width:220px; }
+.neofetch-info .row{ display:flex; gap:8px; }
+.neofetch-info .key{ color:var(--accent); flex-shrink:0; min-width:78px; }
+.neofetch-info .val{ color:var(--fg); }
+
+/* color swatch strip, like neofetch's bottom block row */
+.swatches{ display:flex; margin-top:10px; }
+.swatches span{ width:22px; height:12px; display:inline-block; }
+
+/* typed line gets a trailing cursor while actively typing */
+.typing::after{
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:1em;
+  background:var(--accent);
+  margin-left:2px;
+  vertical-align:-2px;
+  animation:blink 1s steps(1) infinite;
+}
+
+/* ============================================================
+   SECTION HEADINGS (look like a typed command)
+   ============================================================ */
+.cmd-heading{
+  color:var(--fg-dim);
+  margin:0 0 14px;
+  font-size:14px;
+}
+.cmd-heading .user{ color:var(--accent); }
+.cmd-heading .cmdname{ color:var(--fg); }
+
+/* ============================================================
+   IMAGE GALLERY
+   ============================================================ */
+.gallery-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));
+  gap:14px;
+}
+.gallery-item{
+  border:1px solid var(--border);
+  background:var(--bg-input);
+  border-radius:3px;
+  overflow:hidden;
+}
+.gallery-item img{
+  width:100%;
+  height:160px;
+  object-fit:cover;
+  display:block;
+  filter:saturate(0.9) contrast(1.05);
+  transition:filter 0.2s ease, transform 0.2s ease;
+}
+.gallery-item:hover img{
+  filter:saturate(1.1) contrast(1.1);
+  transform:scale(1.02);
+}
+.gallery-caption{
+  padding:7px 10px;
+  font-size:12px;
+  color:var(--fg-dim);
+  border-top:1px solid var(--border);
+}
+
+/* ============================================================
+   PROJECTS / "AVAILABLE COMMANDS" LIST
+   ============================================================ */
+.cmd-list{ list-style:none; margin:0; padding:0; }
+.cmd-list li{
+  display:flex;
+  gap:14px;
+  padding:9px 0;
+  border-bottom:1px solid var(--border);
+  flex-wrap:wrap;
+}
+.cmd-list li:last-child{ border-bottom:none; }
+.cmd-name{
+  color:var(--accent);
+  min-width:140px;
+  flex-shrink:0;
+}
+.cmd-desc{ color:var(--fg-dim); flex:1; min-width:160px; }
+.cmd-link{ color:var(--fg); }
+.cmd-link:hover{ color:var(--accent); }
+
+/* ============================================================
+   COMMENTS SECTION
+   ============================================================ */
+.comment-form{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-bottom:18px;
+}
+.form-row{ display:flex; gap:10px; flex-wrap:wrap; }
+.form-row label{
+  display:block;
+  color:var(--fg-dim);
+  font-size:12px;
+  margin-bottom:4px;
+}
+
+input[type="text"], textarea{
+  background:var(--bg-input);
+  border:1px solid var(--border);
+  color:var(--fg);
+  font-family:var(--mono);
+  font-size:14px;
+  padding:8px 10px;
+  border-radius:3px;
+  width:100%;
+}
+input[type="text"]:focus, textarea:focus{ border-color:var(--border-lt); }
+
+.field-name{ max-width:260px; }
+.field-msg{ resize:vertical; min-height:64px; }
+
+.btn{
+  align-self:flex-start;
+  background:var(--bg-input);
+  border:1px solid var(--accent);
+  color:var(--accent);
+  font-family:var(--mono);
+  font-size:13px;
+  padding:8px 16px;
+  border-radius:3px;
+  cursor:pointer;
+  transition:background 0.15s ease, color 0.15s ease;
+}
+.btn:hover{ background:var(--accent); color:#0d0d0d; }
+
+.comment-list{ display:flex; flex-direction:column; gap:10px; }
+.comment-item{
+  border:1px solid var(--border);
+  background:var(--bg-input);
+  border-radius:3px;
+  padding:10px 12px;
+}
+.comment-meta{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  font-size:12px;
+  color:var(--fg-dim);
+  margin-bottom:5px;
+}
+.comment-meta .who{ color:var(--accent-2); }
+.comment-body{ white-space:pre-wrap; word-break:break-word; }
+.comment-empty{ color:var(--fg-dim); font-size:13px; }
+.comment-del{
+  background:none;
+  border:none;
+  color:var(--fg-dim);
+  cursor:pointer;
+  font-family:var(--mono);
+  font-size:12px;
+}
+.comment-del:hover{ color:var(--danger); }
+
+/* ---------- Footer ---------- */
+footer{
+  text-align:center;
+  color:var(--fg-dim);
+  font-size:12px;
+  margin-top:30px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width:560px){
+  .neofetch{ flex-direction:column; }
+  .neofetch-art{ font-size:10px; }
+  .cmd-name{ min-width:100%; }
+  .term-title{ font-size:11px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ============================================================
+       TOP PROMPT / HERO
+       ============================================================ -->
+  <div class="hero-prompt">
+    <span class="user">archer@archer</span>:<span class="path">~</span>$ <span id="hero-typed"></span><span class="cursor" id="hero-cursor"></span>
+  </div>
+
+  <!-- ============================================================
+       SECTION: ABOUT ME (neofetch style)
+       ============================================================ -->
+  <section class="term" aria-label="About me">
+    <div class="term-bar">
+      <div class="term-dots">
+        <span class="dot close"></span><span class="dot min"></span><span class="dot max"></span>
+      </div>
+      <div class="term-title">archer@archer: ~/sobre-mi — neofetch</div>
+    </div>
+    <div class="term-body">
+      <p class="cmd-heading"><span class="user">archer@archer</span>:~$ <span class="cmdname">neofetch</span></p>
+      <div class="neofetch">
+        <!-- Arte ASCII simple de un pingüino, hace de logo de distro -->
+        <pre class="neofetch-art" aria-hidden="true">
+      .--.
+     |o_o |
+     |:_/ |
+    //   \ \
+   (|     | )
+  /'\_   _/`\
+  \___)=(___/
+        </pre>
+
+        <div class="neofetch-info">
+          <!-- NOTA: edita los valores de abajo para personalizar tu "sobre mí" -->
+          <div class="row"><span class="key">usuario</span><span class="val">archer</span></div>
+          <div class="row"><span class="key">os</span><span class="val">Arch Linux x86_64</span></div>
+          <div class="row"><span class="key">wm</span><span class="val">Hyprland (wlroots)</span></div>
+          <div class="row"><span class="key">shell</span><span class="val">zsh 5.9</span></div>
+          <div class="row"><span class="key">terminal</span><span class="val">kitty</span></div>
+          <div class="row"><span class="key">editor</span><span class="val">neovim</span></div>
+          <div class="row"><span class="key">lenguajes</span><span class="val">Python, Rust, JS/TS, C</span></div>
+          <div class="row"><span class="key">intereses</span><span class="val" id="interests-line"></span></div>
+          <div class="row"><span class="key">uptime</span><span class="val" id="uptime-val">--</span></div>
+          <div class="swatches" aria-hidden="true">
+            <span style="background:#0d0d0d"></span><span style="background:#9fc66e"></span>
+            <span style="background:#6fae8c"></span><span style="background:#d8b15c"></span>
+            <span style="background:#c4675a"></span><span style="background:#d8d4c8"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SECTION: IMAGE GALLERY
+       ============================================================ -->
+  <section class="term" aria-label="Setup gallery">
+    <div class="term-bar">
+      <div class="term-dots">
+        <span class="dot close"></span><span class="dot min"></span><span class="dot max"></span>
+      </div>
+      <div class="term-title">archer@archer: ~/imagenes/rice</div>
+    </div>
+    <div class="term-body">
+      <p class="cmd-heading"><span class="user">archer@archer</span>:~$ <span class="cmdname">ls ./gallery/</span></p>
+      <div class="gallery-grid">
+        <!--
+          GALERÍA DE IMÁGENES:
+          Cada <img src="..."> de abajo apunta a una ruta relativa dentro de
+          una carpeta llamada "gallery" colocada junto a este archivo HTML.
+          Mira las instrucciones al final de esta página para los nombres
+          de archivo exactos que debes usar.
+        -->
+        <div class="gallery-item">
+          <img src="gallery/img1.jpg" alt="Captura del escritorio 1" loading="lazy">
+          <div class="gallery-caption">img1.jpg — rice principal</div>
+        </div>
+        <div class="gallery-item">
+          <img src="gallery/img2.jpg" alt="Captura del escritorio 2" loading="lazy">
+          <div class="gallery-caption">img2.jpg — neofetch + htop</div>
+        </div>
+        <div class="gallery-item">
+          <img src="gallery/img3.jpg" alt="Captura de proyecto 3" loading="lazy">
+          <div class="gallery-caption">img3.jpg — proyecto / foto extra</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SECTION: PROJECTS / AVAILABLE COMMANDS
+       ============================================================ -->
+  <section class="term" aria-label="Projects and links">
+    <div class="term-bar">
+      <div class="term-dots">
+        <span class="dot close"></span><span class="dot min"></span><span class="dot max"></span>
+      </div>
+      <div class="term-title">archer@archer: ~/proyectos --ayuda</div>
+    </div>
+    <div class="term-body">
+      <p class="cmd-heading"><span class="user">archer@archer</span>:~$ <span class="cmdname">--ayuda</span></p>
+      <ul class="cmd-list">
+        <!-- Edita los href para apuntar a tus perfiles/repos reales -->
+        <li>
+          <span class="cmd-name">github</span>
+          <span class="cmd-desc">código fuente, dotfiles, configs de rice</span>
+          <a class="cmd-link" href="https://github.com/daevid-tech" target="_blank" rel="noopener">github.com/tuusuario →</a>
+        </li>
+        <li>
+          <span class="cmd-name">dotfiles</span>
+          <span class="cmd-desc">mi configuración de Hyprland / kitty / nvim</span>
+          <a class="cmd-link" href="https://github.com/tuusuario/dotfiles" target="_blank" rel="noopener">github.com/tuusuario/dotfiles →</a>
+        </li>
+        <li>
+          <span class="cmd-name">blog</span>
+          <span class="cmd-desc">notas sobre Linux, sistemas, rices</span>
+          <a class="cmd-link" href="#" target="_blank" rel="noopener">tublog.dev →</a>
+        </li>
+        <li>
+          <span class="cmd-name">contacto</span>
+          <span class="cmd-desc">correo / matrix / contacto preferido</span>
+          <a class="cmd-link" href="mailto:david.lizarraga@proton.me">david.lizarraga@proton.me</a>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SECTION: ANONYMOUS COMMENTS (localStorage-backed)
+       ============================================================ -->
+  <section class="term" aria-label="Guestbook">
+    <div class="term-bar">
+      <div class="term-dots">
+        <span class="dot close"></span><span class="dot min"></span><span class="dot max"></span>
+      </div>
+      <div class="term-title">archer@archer: ~/libro-de-visitas</div>
+    </div>
+    <div class="term-body">
+      <p class="cmd-heading"><span class="user">archer@archer</span>:~$ <span class="cmdname">cat ./libro-de-visitas.log</span></p>
+
+      <form class="comment-form" id="comment-form">
+        <div class="form-row">
+          <div style="flex:1; min-width:160px;">
+            <label for="comment-name">nombre (opcional)</label>
+            <input type="text" id="comment-name" class="field-name" maxlength="40" placeholder="anónimo">
+          </div>
+        </div>
+        <div>
+          <label for="comment-msg">mensaje</label>
+          <textarea id="comment-msg" class="field-msg" maxlength="500" placeholder="escribe algo..." required></textarea>
+        </div>
+        <button type="submit" class="btn">$ enviar</button>
+      </form>
+
+      <div id="comment-list" class="comment-list">
+        <!-- los comentarios se inyectan aquí mediante JS en tiempo de ejecución -->
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    renderizado localmente — sin rastreo, sin analíticas — hecho con HTML/CSS/JS puro
+  </footer>
+
+</div>
+
+<script>
+/* ============================================================
+   JS LOGIC
+   Organized in clearly separated chunks:
+   1. Hero typing animation
+   2. Neofetch "interests" typing + fake uptime counter
+   3. Comments (localStorage CRUD), ready to be swapped for a
+      real backend later (see comments inline below)
+   ============================================================ */
+
+/* ---------- 1. Hero typing animation ---------- */
+(function heroTyping(){
+  const text = "bienvenido a mi terminal. desplázate para explorar.";
+  const target = document.getElementById('hero-typed');
+  let i = 0;
+
+  function tick(){
+    if(i <= text.length){
+      target.textContent = text.slice(0, i);
+      i++;
+      // randomize delay slightly so it feels like real typing, not a metronome
+      setTimeout(tick, 28 + Math.random() * 35);
+    }
+  }
+  tick();
+})();
+
+/* ---------- 2. Neofetch "interests" line + fake uptime ---------- */
+(function neofetchExtras(){
+  const interestsText = "internos de Linux, ricing, sistemas de bajo nivel, herramientas CLI";
+  const el = document.getElementById('interests-line');
+  let i = 0;
+
+  function typeInterests(){
+    if(i <= interestsText.length){
+      el.textContent = interestsText.slice(0, i);
+      i++;
+      setTimeout(typeInterests, 18);
+    }
+  }
+  // start interests typing slightly after the hero line begins
+  setTimeout(typeInterests, 600);
+
+  // Fake "uptime" counter, just for flavor — counts seconds since page load.
+  const uptimeEl = document.getElementById('uptime-val');
+  const start = Date.now();
+  function updateUptime(){
+    const secs = Math.floor((Date.now() - start) / 1000);
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    uptimeEl.textContent = m + "m " + s + "s (esta sesión)";
+  }
+  updateUptime();
+  setInterval(updateUptime, 1000);
+})();
+
+/* ============================================================
+   3. COMMENTS / GUESTBOOK
+   ------------------------------------------------------------
+   Currently persisted with localStorage, so comments are only
+   visible in the visitor's OWN browser (not shared globally).
+
+   TO SWAP IN A REAL BACKEND LATER (Firebase / Supabase / custom API):
+   - Replace `loadComments()` with a fetch() GET call to your API/DB,
+     and render the returned array the same way `renderComments()` does.
+   - Replace `saveComments()` with a fetch() POST call that sends the
+     new comment object to your backend instead of writing to
+     localStorage.
+   - Everything else (form handling, rendering, delete button) can
+     stay basically the same — just point the data layer elsewhere.
+   ============================================================ */
+
+const STORAGE_KEY = 'guestbook_comments_v1';
+
+// Read the comments array out of localStorage (or return [] if empty/corrupt)
+function loadComments(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){
+    console.error('Failed to parse stored comments', e);
+    return [];
+  }
+}
+
+// Persist the comments array back to localStorage
+function saveComments(list){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+
+// Escape user-provided text before injecting into the DOM as HTML,
+// so a comment can't break out of its container or run script.
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function formatTimestamp(ts){
+  const d = new Date(ts);
+  return d.toLocaleString(undefined, {
+    year:'numeric', month:'short', day:'numeric',
+    hour:'2-digit', minute:'2-digit'
+  });
+}
+
+// Render the full comment list into #comment-list
+function renderComments(){
+  const list = loadComments();
+  const container = document.getElementById('comment-list');
+
+  if(list.length === 0){
+    container.innerHTML = '<p class="comment-empty">// aún no hay entradas — sé el primero en escribir</p>';
+    return;
+  }
+
+  // newest first
+  const sorted = [...list].sort((a, b) => b.timestamp - a.timestamp);
+
+  container.innerHTML = sorted.map(c => `
+    <div class="comment-item" data-id="${c.id}">
+      <div class="comment-meta">
+        <span class="who">${escapeHtml(c.name || 'anónimo')}</span>
+        <span>
+          ${formatTimestamp(c.timestamp)}
+          <button class="comment-del" data-id="${c.id}" aria-label="Eliminar este comentario">[x]</button>
+        </span>
+      </div>
+      <div class="comment-body">${escapeHtml(c.message)}</div>
+    </div>
+  `).join('');
+}
+
+// Handle new comment submission
+document.getElementById('comment-form').addEventListener('submit', function(e){
+  e.preventDefault();
+
+  const nameInput = document.getElementById('comment-name');
+  const msgInput  = document.getElementById('comment-msg');
+
+  const message = msgInput.value.trim();
+  if(!message) return; // required field, nothing to do
+
+  const newComment = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: nameInput.value.trim().slice(0, 40),
+    message: message.slice(0, 500),
+    timestamp: Date.now()
+  };
+
+  const list = loadComments();
+  list.push(newComment);
+  saveComments(list);
+
+  // reset form and re-render
+  msgInput.value = '';
+  nameInput.value = '';
+  renderComments();
+});
+
+// Handle delete clicks (event delegation, since items are re-rendered)
+document.getElementById('comment-list').addEventListener('click', function(e){
+  const btn = e.target.closest('.comment-del');
+  if(!btn) return;
+
+  const id = btn.dataset.id;
+  const list = loadComments().filter(c => c.id !== id);
+  saveComments(list);
+  renderComments();
+});
+
+// Initial render on page load
+renderComments();
+</script>
+</body>
+</html>
